@@ -58,3 +58,14 @@ test('current n8n export has no high-confidence literal secret patterns',()=>{
  assert.ok(!/(?:AIza[0-9A-Za-z_-]{35}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|xox[baprs]-[A-Za-z0-9-]{15,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/.test(text),'Potential secret detected; inspect without printing it');
  for(const n of workflow.nodes){assert.ok(!n.credentials);for(const section of ['headerParameters','queryParameters','bodyParameters'])for(const p of n.parameters?.[section]?.parameters||[]){if(/^(?:x-api-key|x-apikey|key|api[_-]?key|authorization|access[_-]?token|password|secret)$/i.test(p.name||''))assert.ok(!p.value || /^(?:YOUR_|REPLACE_|PLACEHOLDER)/i.test(p.value),'Unexpected credential parameter')}}
 });
+// Interview-friendly trace: evidence drives scoring; summary text is advisory.
+test('synthetic demo: successful retry after failed write and evidence-based prioritization',t=>{
+ const state=mockState();
+ assert.throws(()=>simulateAlert(mockRow('demo-high'),mockEvidence(95,8,{sheetFailure:true}),state),/simulated sheet failure/);
+ assert.equal(state.rows.size,0); assert.deepEqual(state.notifications,[]);
+ const high=simulateAlert(mockRow('demo-high'),mockEvidence(95,8,{summary:'Synthetic text claims low priority.'}),state);
+ const low=simulateAlert(mockRow('demo-low'),mockEvidence(0,0),state);
+ assert.equal(high.final_risk_score,97);assert.equal(high.risk_level,'High');assert.equal(low.final_risk_score,0);assert.equal(low.risk_level,'Low');
+ assert.deepEqual(state.notifications,['demo-high']);
+ t.diagnostic(JSON.stringify({fixture:'synthetic only',firstAttempt:'write rejected; no notification',high:{score:high.final_risk_score,priority:high.risk_level},low:{score:low.final_risk_score,priority:low.risk_level},mockNotifications:state.notifications,externalCalls:0}));
+});
