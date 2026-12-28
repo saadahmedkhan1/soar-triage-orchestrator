@@ -3,7 +3,8 @@ on:
   push:
     branches: ["portfolio/soar-evidence-v2", "master"]
   pull_request:
-    branches: ["master"]
+    branches: ["portfolio/soar-evidence-v2", "master"]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
