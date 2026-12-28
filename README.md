@@ -61,6 +61,15 @@ node --test tests/workflow.test.cjs
 
 GitHub Actions runs the same command on pushes and pull requests. Documentation IP addresses are used only as synthetic response fixtures; no reputation service is contacted.
 
+## Technical walkthrough — reproducible without credentials
+
+1. Open the export and locate Validate Alert, Calculate: Risk Scoring Engine and Validate Summary. The test helper `run()` pulls the actual JavaScript from these Code nodes and supplies synthetic provider responses with mocked linked-node context.
+2. Run `node --test tests/workflow.test.cjs` from the repository root, or open Actions → Offline workflow checks → a successful run. The same command runs in CI; a reviewer can start it manually from Actions.
+3. Follow the synthetic low and high risk cases: a confidence of 0 with 0 malicious detections yields 0 (Low), while confidence 95 with 8 malicious detections yields 97 (High). These are invented provider results, not current reputation intelligence.
+4. Review threshold boundaries, mismatched evidence, malformed indicators and invalid summaries. The simulated pipeline skips Scanned rows, updates separate alert IDs and only records a high-priority notification after a successful simulated sheet write. A test failure does not notify any real people.
+
+**Engineering decisions:** Provider evidence, not the LLM, determines the score and routing. The LLM supplies advisory text only; analysts retain response decisions. The heuristic is explainable but not calibrated against real incidents. The earlier workflow is preserved on [master](https://github.com/saadahmedkhan1/soar-triage-orchestrator/tree/master).
+
 ## Optional integration setup
 
 1. Import the inactive n8n export into a test instance.
