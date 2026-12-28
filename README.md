@@ -1,67 +1,77 @@
 # SOAR Triage Orchestrator
 
-**Threat intelligence enrichment, deterministic risk scoring and AI-assisted alert triage**
+**Threat intelligence enrichment, deterministic risk scoring and AI-assisted analyst triage.**
 
-`n8n` · `VirusTotal` · `AbuseIPDB` · `JavaScript` · `OpenAI` · `Slack`
+[![Offline workflow checks](https://github.com/saadahmedkhan1/soar-triage-orchestrator/actions/workflows/offline-tests.yml/badge.svg?branch=portfolio%2Fsoar-evidence-v2)](https://github.com/saadahmedkhan1/soar-triage-orchestrator/actions/workflows/offline-tests.yml)
 
-[Watch the demo](https://www.youtube.com/watch?v=9Q3KuFhh50c) · [Workflow export](Automated%20Threat%20Intelligence%20%26%20Triage%20Orchestrator.json) · [Setup](#setup) · [Limitations](#validation-and-limitations)
+[Workflow export](Automated%20Threat%20Intelligence%20%26%20Triage%20Orchestrator.json) · [Test suite](tests/workflow.test.cjs) · [Verified CI run](https://github.com/saadahmedkhan1/soar-triage-orchestrator/actions/runs/52379104664)
 
-## Problem and solution
+## Problem and approach
 
-Security alert triage often requires repetitive lookups of IP indicators. This portfolio prototype automates enrichment using two threat intelligence services, converts the results into a consistent risk score and generates an AI-assisted summary. It routes high-risk results for human review rather than automatically taking containment actions.
+Security alert triage often requires repetitive reputation lookups of IP indicators. The prototype validates a pending alert from Google Sheets, enriches it with VirusTotal and AbuseIPDB, calculates an explainable priority score, generates an advisory AI summary and records the result. High-priority items are routed to analysts rather than automatically blocked.
 
-## Architecture
+## Architecture — evidence scoring v2
 
-~~~mermaid
-flowchart TD
-  A[Google Sheets IP queue] --> B{Already scanned?}
-  B -->|Yes| C[Skip]
-  B -->|No| D[VirusTotal]
-  B -->|No| E[AbuseIPDB]
-  D --> F[JavaScript risk scoring]
-  E --> F
-  F --> G[OpenAI summary]
-  G --> H[Update Google Sheets]
-  H --> I{High risk?}
-  I -->|Yes| J[Slack notification]
-  I -->|No| K[Record without notification]
-~~~
+```mermaid
+flowchart LR
+    A[Sheet alert queue] --> B[Pending only]
+    B --> C[Validate alert ID and public IPv4]
+    C --> D[VirusTotal]
+    D --> E[AbuseIPDB]
+    E --> F[Validate evidence and score]
+    F --> G[Generate advisory summary]
+    G --> H[Validate summary]
+    H --> I[Update by Alert ID]
+    I --> J{High priority?}
+    J -->|Yes| K[Slack analyst review]
+    J -->|No| L[Recorded]
+    C -. invalid .-> M[Stop for review]
+    F -. invalid .-> M
+```
 
-| Stage | Implementation |
-| --- | --- |
-| Intake and state | Poll a Google Sheet for IP addresses; skip records marked Scanned |
-| Enrichment | Collect reputation and confidence data from VirusTotal and AbuseIPDB |
-| Risk scoring | Parse nested JSON with JavaScript and assign a score from 0 to 100 and a Low, Medium or High tier |
-| Summarisation | Generate a human-readable triage summary using OpenAI (gpt-4o-mini in the documented workflow) |
-| Routing | Update the queue with score, risk level, summary and status; notify Slack for high-risk results |
+## Explainable risk heuristic
 
-## Engineering highlights
+| Evidence | Points |
+|---|---:|
+| AbuseIPDB confidence (0–100) × 0.6, rounded | 0–60 |
+| VirusTotal malicious flags: zero | 0 |
+| VirusTotal malicious flags: 1–2 | 10 |
+| VirusTotal malicious flags: 3–5 | 20 |
+| VirusTotal malicious flags: 6+ | 40 |
 
-- Per-item processing for multiple IP addresses, with distinct enrichment results.
-- State-based filtering to avoid unnecessary repeated lookups.
-- Deterministic logic separates numerical risk scoring from the LLM's narrative summary.
-- Conditional notification routing based on risk level.
+Low: 0–29; Medium: 30–69; High: 70–100. Country is informational only and never changes the score. Missing, invalid or mismatched intelligence stops scoring instead of being treated as zero risk. A score is a demo prioritization heuristic, not a probability or confirmation of compromise.
 
-## Setup
+| Synthetic confidence | Synthetic flags | Expected score | Priority |
+|---:|---:|---:|---|
+| 0 | 0 | 0 | Low |
+| 48 | 0 | 29 | Low |
+| 50 | 0 | 30 | Medium |
+| 82 | 3 | 69 | Medium |
+| 83 | 3 | 70 | High |
+| 95 | 8 | 97 | High |
+| missing | 8 | Rejected | Manual review |
 
-1. Import [the n8n workflow export](Automated%20Threat%20Intelligence%20%26%20Triage%20Orchestrator.json) into your own n8n instance.
-2. Create a test Google Sheet with columns: `IP Address`, `Status`, `Risk Score`, `Risk Level`, `AI Summary`.
-3. Configure your own Google Sheets, VirusTotal, AbuseIPDB, OpenAI and Slack connections. Do not include API keys in exported workflows.
-4. Review the scoring weights, thresholds, node mappings and notification target; run manually on authorised test indicators before activating automation.
+## Reproduce the offline tests
 
-## Validation and limitations
+No n8n instance, API credentials or real incident data required. JavaScript is executed from the exported workflow using mocked node context. The suite verifies the graph, Pending filter, Alert ID matching, input validation, score boundaries, country neutrality, invalid enrichment, distinct alerts for the same IP, summary validation and spreadsheet formula neutralization.
 
-This is a triage prototype, not a production SOC platform or a threat-confirmation system. Reputation scores can be stale, incomplete or incorrect. A high score is a prioritisation signal, not proof of compromise, and an LLM summary requires human verification. API quotas and availability affect the workflow.
+```bash
+node --test tests/workflow.test.cjs
+```
 
-Suggested acceptance checks:
+GitHub Actions runs the same command on pushes and pull requests. Documentation IP addresses are used only as synthetic response fixtures; no reputation service is contacted.
 
-- Already-scanned records are skipped; separate indicators remain independently processed.
-- A known test input produces the expected score and tier according to configured rules.
-- High-risk results route to a test Slack channel; low-risk results are recorded without notification.
-- API timeouts, missing responses and contradictory intelligence are handled safely before production use.
+## Optional integration setup
 
-These are recommended checks, not a claim that the tests have been completed. Do not send sensitive indicators or incident data to third parties without authorisation.
+1. Import the inactive n8n export into a test instance.
+2. Create a test Google Sheet with Alert ID (unique), IP Address, Status (Pending), Risk Score, Risk Level and AI Summary. Set the spreadsheet and sheet placeholders.
+3. Configure Google Sheets, VirusTotal (HTTP Header Auth with x-apikey), AbuseIPDB (HTTP Header Auth with Key), OpenAI and a test Slack destination in the credential manager. Never embed keys in public JSON.
+4. Review the rubric and use only authorized test indicators. Verify both high-priority notification and lower-priority recording paths before activation.
 
----
+## Evidence and limitations
 
-Built by [Saad Umar Ahmed Khan](https://github.com/saadahmedkhan1). See [LICENSE](LICENSE).
+The offline CI run is verified, but live n8n execution, external API responses, provider timeout/retry behavior, spreadsheet writes and Slack notifications have not been independently integration-tested for this revision. No containment actions are automated. IP reputation may be stale or incomplete; scores require corroboration with internal logs. Validation failures stop execution and need manual investigation. Queue processing is not a transactional exactly-once guarantee. This prototype accepts canonical public IPv4 indicators only, not IPv6, domains or URLs.
+
+[Earlier workflow demo video](https://www.youtube.com/watch?v=9Q3KuFhh50c) — historical evidence, not proof of this revision's live behavior. Do not send sensitive indicators or incident data to third parties without authorization.
+
+Built by [Saad Umar Ahmed Khan](https://github.com/saadahmedkhan1). [License](LICENSE).
