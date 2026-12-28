@@ -1,0 +1,21 @@
+name: Offline workflow checks
+on:
+  push:
+    branches: ["portfolio/soar-evidence-v2", "master"]
+  pull_request:
+    branches: ["master"]
+permissions:
+  contents: read
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run mocked workflow tests
+        run: node --test tests/workflow.test.cjs
