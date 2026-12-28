@@ -1,5 +1,7 @@
 # SOAR Triage Orchestrator
 
+> **Tested v2 candidate available:** [Explore the updated workflow, architecture and automated tests](https://github.com/saadahmedkhan1/soar-triage-orchestrator/tree/portfolio/soar-evidence-v2). The [GitHub Actions offline checks](https://github.com/saadahmedkhan1/soar-triage-orchestrator/actions/workflows/offline-tests.yml) succeeded on the review branch; live integration remains unverified. This default branch retains the earlier workflow for reference.
+
 **Threat intelligence enrichment, deterministic risk scoring and AI-assisted alert triage**
 
 `n8n` · `VirusTotal` · `AbuseIPDB` · `JavaScript` · `OpenAI` · `Slack`
