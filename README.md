@@ -4,7 +4,7 @@
 
 [![Offline workflow checks](https://github.com/saadahmedkhan1/soar-triage-orchestrator/actions/workflows/offline-tests.yml/badge.svg?branch=portfolio%2Fsoar-evidence-v2)](https://github.com/saadahmedkhan1/soar-triage-orchestrator/actions/workflows/offline-tests.yml)
 
-[Workflow export](Automated%20Threat%20Intelligence%20%26%20Triage%20Orchestrator.json) · [Test suite](tests/workflow.test.cjs) · [Verified CI run](https://github.com/saadahmedkhan1/soar-triage-orchestrator/actions/runs/52379104664)
+[Workflow export](Automated%20Threat%20Intelligence%20%26%20Triage%20Orchestrator.json) · [Test suite](tests/workflow.test.cjs) · [Verified CI run](https://github.com/saadahmedkhan1/soar-triage-orchestrator/actions/runs/52384616192)
 
 ## Problem and approach
 
@@ -67,6 +67,8 @@ GitHub Actions runs the same command on pushes and pull requests. Documentation 
 2. Create a test Google Sheet with Alert ID (unique), IP Address, Status (Pending), Risk Score, Risk Level and AI Summary. Set the spreadsheet and sheet placeholders.
 3. Configure Google Sheets, VirusTotal (HTTP Header Auth with x-apikey), AbuseIPDB (HTTP Header Auth with Key), OpenAI and a test Slack destination in the credential manager. Never embed keys in public JSON.
 4. Review the rubric and use only authorized test indicators. Verify both high-priority notification and lower-priority recording paths before activation.
+
+Additional mock pipeline simulations chain the actual Code-node functions and use in-memory sheet/notification effects. They cover separate alerts, low/high routing, skipped scanned rows, malformed evidence, invalid summaries and failed writes. A limited high-confidence literal secret-pattern guard scans the n8n export; it is not a full security audit.
 
 ## Evidence and limitations
 
