@@ -4,7 +4,7 @@
 
 [![Offline workflow checks](https://github.com/saadahmedkhan1/soar-triage-orchestrator/actions/workflows/offline-tests.yml/badge.svg?branch=portfolio%2Fsoar-evidence-v2)](https://github.com/saadahmedkhan1/soar-triage-orchestrator/actions/workflows/offline-tests.yml)
 
-[Workflow export](Automated%20Threat%20Intelligence%20%26%20Triage%20Orchestrator.json) · [Test suite](tests/workflow.test.cjs) · [Verified CI run](https://github.com/saadahmedkhan1/soar-triage-orchestrator/actions/runs/52384616192)
+[Workflow export](Automated%20Threat%20Intelligence%20%26%20Triage%20Orchestrator.json) · [Test suite](tests/workflow.test.cjs) · [Verified CI run](https://github.com/saadahmedkhan1/soar-triage-orchestrator/actions/runs/52387428459)
 
 ## Problem and approach
 
@@ -62,6 +62,8 @@ node --test tests/workflow.test.cjs
 GitHub Actions runs the same command on pushes and pull requests. Documentation IP addresses are used only as synthetic response fixtures; no reputation service is contacted.
 
 ## Technical walkthrough — reproducible without credentials
+
+**Quick demo:** run `node --test --test-name-pattern="synthetic demo" tests/workflow.test.cjs` to select the synthetic demonstration case, or open the [verified demonstration run](https://github.com/saadahmedkhan1/soar-triage-orchestrator/actions/runs/52387428459) and expand the test step to see the JSON diagnostic. No external API calls are made.
 
 1. Open the export and locate Validate Alert, Calculate: Risk Scoring Engine and Validate Summary. The test helper `run()` pulls the actual JavaScript from these Code nodes and supplies synthetic provider responses with mocked linked-node context.
 2. Run `node --test tests/workflow.test.cjs` from the repository root, or open Actions → Offline workflow checks → a successful run. The same command runs in CI; a reviewer can start it manually from Actions.
