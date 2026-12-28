@@ -32,3 +32,29 @@ test('same IP can belong to distinct alert records',()=>assert.notEqual(score(ab
 test('summary cannot change score or priority',()=>{const r=summary('Analyst review recommended.');assert.equal(r.risk_level,'High');assert.equal(r.final_risk_score,97);});
 test('sheet formula prefix neutralized',()=>assert.equal(summary('=1+1').summary,"'=1+1"));
 test('empty, missing or oversized summaries fail closed',()=>{for(const text of ['',undefined,'x'.repeat(1501)])assert.throws(()=>summary(text));});
+// Simulated integration: real Code-node functions, in-memory queue and notification effects.
+// This public-format address is solely a synthetic indicator, never queried.
+const syntheticIP='8.8.8.8';
+const mockVT=flags=>({data:{id:syntheticIP,attributes:{last_analysis_stats:{malicious:flags}}}});
+const mockAbuse=confidence=>({data:{ipAddress:syntheticIP,abuseConfidenceScore:confidence,countryCode:'DE'}});
+function simulateAlert(row,mocks,state){
+ if(row.Status!==byName('Filter: Pending Alerts').parameters.conditions.conditions[0].rightValue)return null;
+ const valid=validate(row);const result=score(mocks.abuse,mocks.vt,valid);
+ const reviewed=run('Validate Summary',{output:[{content:[{text:mocks.summary}]}]},{'Calculate: Risk Scoring Engine':result});
+ if(mocks.sheetFailure)throw new Error('simulated sheet failure');
+ state.rows.set(valid.alert_id,reviewed);
+ if(result.risk_level==='High')state.notifications.push(valid.alert_id);
+ return reviewed;
+}
+const mockRow=(id,status='Pending')=>({'Alert ID':id,'IP Address':syntheticIP,Status:status});
+const mockEvidence=(confidence,flags,changes={})=>({abuse:mockAbuse(confidence),vt:mockVT(flags),summary:'Synthetic analyst review.',...changes});
+const mockState=()=>({rows:new Map(),notifications:[]});
+test('mock pipeline: distinct alerts, low and high priority, scanned rows skipped',()=>{const s=mockState();assert.equal(simulateAlert(mockRow('one'),mockEvidence(95,8),s).risk_level,'High');assert.equal(simulateAlert(mockRow('two'),mockEvidence(0,0),s).risk_level,'Low');assert.equal(simulateAlert(mockRow('old','Scanned'),mockEvidence(95,8),s),null);assert.equal(s.rows.size,2);assert.deepEqual(s.notifications,['one'])});
+test('mock pipeline: mismatched evidence or invalid summary never updates or alerts',()=>{const s=mockState();assert.throws(()=>simulateAlert(mockRow('one'),mockEvidence(95,8,{vt:{data:{id:'192.0.2.10',attributes:{last_analysis_stats:{malicious:8}}}}}),s));assert.throws(()=>simulateAlert(mockRow('two'),mockEvidence(95,8,{summary:''}),s));assert.equal(s.rows.size,0);assert.deepEqual(s.notifications,[])});
+test('mock pipeline: failed sheet update never alerts',()=>{const s=mockState();assert.throws(()=>simulateAlert(mockRow('one'),mockEvidence(95,8,{sheetFailure:true}),s),/simulated sheet failure/);assert.equal(s.rows.size,0);assert.deepEqual(s.notifications,[])});
+
+test('current n8n export has no high-confidence literal secret patterns',()=>{
+ const text=JSON.stringify(workflow);
+ assert.ok(!/(?:AIza[0-9A-Za-z_-]{35}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|xox[baprs]-[A-Za-z0-9-]{15,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/.test(text),'Potential secret detected; inspect without printing it');
+ for(const n of workflow.nodes){assert.ok(!n.credentials);for(const section of ['headerParameters','queryParameters','bodyParameters'])for(const p of n.parameters?.[section]?.parameters||[]){if(/^(?:x-api-key|x-apikey|key|api[_-]?key|authorization|access[_-]?token|password|secret)$/i.test(p.name||''))assert.ok(!p.value || /^(?:YOUR_|REPLACE_|PLACEHOLDER)/i.test(p.value),'Unexpected credential parameter')}}
+});
